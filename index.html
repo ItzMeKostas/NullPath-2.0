@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NULL PATH 2.0</title>
+<style>
+body { margin:0; background:#0a0a0a; color:#00ff00; font-family:'Courier New', monospace; }
+.login-screen, .app { display:flex; flex-direction:column; }
+.login-screen { height:100vh; justify-content:center; align-items:center; }
+input, button, select, textarea { background:#0a0a0a; color:#00ff00; border:2px solid #00ff00; padding:8px; margin:5px; font-size:18px; font-family:'Courier New', monospace; transition: all 0.2s ease; }
+textarea { resize:none; }
+button:hover, .remove-btn:hover, .close-btn:hover { background:#003300; box-shadow:0 0 10px #00ff00; }
+#error { color:red; margin-top:10px; }
+.app { flex-direction:row; height:100vh; }
+.sidebar { width:250px; border-right:2px solid #00ff00; padding:15px; font-size:20px; }
+.menu-item { margin:15px 0; cursor:pointer; }
+.menu-item:hover { text-decoration: underline; }
+.account-info { margin-top:20px; border-top:1px solid #00ff00; padding-top:10px; font-size:18px; }
+.main { flex:1; padding:20px; overflow-y:auto; font-size:20px; white-space:pre-wrap; }
+.hidden { display:none; }
+h1 { font-size:32px; margin-top:0; }
+table { border-collapse:collapse; width:100%; margin-top:10px; font-size:20px; }
+th, td { border:1px solid #00ff00; padding:8px; }
+th { text-align:left; }
+ul li { margin:8px 0; font-size:20px; cursor:pointer; }
+a { color:#00ff00; text-decoration: underline dotted; }
+.log-entry { margin-bottom:5px; font-size:18px; }
+.remove-btn, .close-btn { padding:3px 6px; font-size:16px; cursor:pointer; }
+.card-popup { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#0a0a0a; border:2px solid #00ff00; padding:20px; z-index:1000; max-width:400px; max-height:80%; overflow-y:auto; }
+.card-popup img, .card-popup video { max-width:100%; margin-top:10px; border:1px solid #00ff00; }
+#cursor { display:inline-block; color:#00ff00; font-weight:bold; animation: blink 1s step-start infinite; }
+@keyframes blink { 50% { opacity:0; } 100% { opacity:1; } }
+.file-input-wrapper { position: relative; display: flex; align-items: center; margin:5px 0; }
+.file-input-wrapper input[type="file"] { position: absolute; left:0; top:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.custom-file-btn { background: #0a0a0a; color: #00ff00; border: 2px solid #00ff00; padding: 8px 12px; font-family: 'Courier New', monospace; font-size: 18px; cursor: pointer; margin-right:10px; transition: all 0.2s ease; }
+.custom-file-btn:hover { background:#003300; box-shadow:0 0 10px #00ff00; }
+.file-name { font-family: 'Courier New', monospace; font-size:16px; color:#00ff00; }
+</style>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "nullpath-2.firebaseapp.com",
+  databaseURL: "https://nullpath-2-default-rtdb.firebaseio.com/",
+  projectId: "nullpath-2",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+</script>
+
+</head>
+<body>
+
+<div id="loginScreen" class="login-screen">
+  <h1>ACCESS TERMINAL</h1>
+  <input id="username" placeholder="Username">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">[LOGIN]</button>
+  <p id="error"></p>
+</div>
+
+<div id="app" class="app hidden">
+  <div class="sidebar">
+    <h2>MENU</h2>
+    <div class="menu-item" onclick="showSection('home')">[Home]</div>
+    <div class="menu-item" onclick="showSection('subjects')">[Subjects]</div>
+    <div class="menu-item" onclick="showSection('footage')">[Footage]</div>
+    <div class="menu-item" id="adminMenu" onclick="showSection('admin')">[Admin]</div>
+    <button onclick="logout()">[LOGOUT]</button>
+    <div class="menu-item hidden" id="manageAccountsMenu" onclick="showSection('manageAccounts')">[Manage Accounts]</div>
+    <div class="account-info">
+      <div>Account: <span id="accName"></span></div>
+      <div>Role: <span id="accRole"></span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="home" class="section">
+      <h1>NULL PATH 2.0 - HOME</h1>
+      <div class="message" id="homeMessage"></div>
+    </div>
+
+    <div id="subjects" class="section hidden">
+      <h1>NULL PATH 2.0 - SUBJECTS</h1>
+      <div id="subjectForm" class="hidden">
+        <input id="subName" placeholder="Name">
+        <input id="subAge" placeholder="Age" type="number">
+        <input id="subUsername" placeholder="Username">
+        <input id="subGender" placeholder="Gender">
+        <input id="subCode" placeholder="Code">
+        <input id="subCity" placeholder="City, Country">
+        <div class="file-input-wrapper">
+          <input type="file" id="subImage" accept="image/*">
+          <button type="button" class="custom-file-btn">[CHOOSE IMAGE]</button>
+          <span class="file-name">No file chosen</span>
+        </div>
+        <textarea id="subNote" placeholder="Note"></textarea>
+        <button onclick="addSubject()">[ADD SUBJECT]</button>
+      </div>
+      <table id="subjectTable">
+        <thead>
+          <tr><th>Name</th><th>Username</th><th>Action</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div id="footage" class="section hidden">
+      <h1>NULL PATH 2.0 - FOOTAGE</h1>
+      <div id="footageForm" class="hidden">
+        <input id="footageName" placeholder="Name">
+        <div class="file-input-wrapper">
+          <input type="file" id="footageFile" accept="video/*">
+          <button type="button" class="custom-file-btn">[CHOOSE VIDEO]</button>
+          <span class="file-name">No file chosen</span>
+        </div>
+        <textarea id="footageNote" placeholder="Note"></textarea>
+        <button onclick="addFootage()">[ADD FOOTAGE]</button>
+      </div>
+      <ul id="footageList"></ul>
+    </div>
+
+    <div id="admin" class="section hidden">
+      <h1>NULL PATH 2.0 - ADMIN</h1>
+      <div id="logContainer"></div>
+    </div>
+
+    <div id="manageAccounts" class="section hidden">
+      <h1>NULL PATH 2.0 - MANAGE ACCOUNTS</h1>
+      <div id="accountTableContainer"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=>{
+
+let users = JSON.parse(localStorage.getItem('users')||'[]');
+if(!users.find(u=>u.username==='test1')) users.push({username:'test1', password:'abc123', role:'Top Admin NP'});
+if(!users.find(u=>u.username==='test2')) users.push({username:'test2', password:'admin123', role:'Admin NP'});
+if(!users.find(u=>u.username==='test3')) users.push({username:'test3', password:'np123', role:'NP'});
+localStorage.setItem('users',JSON.stringify(users));
+
+let currentUser="", currentUserRole="";
+let subjects = [], footage = [];
+let npCreationCount=0;
+
+// Load persistent logs from localStorage
+let logs = JSON.parse(localStorage.getItem('logs') || '[]');
+
+// Sync with Firebase logs
+db.ref('logs').on('value', snapshot => {
+  let fbLogs = snapshot.val() || {};
+  logs = Object.values(fbLogs).map(e => `[${e.timestamp}] ${e.message}`);
+  renderLogs();
+});
+
+// LOGIN
+window.login=function(){
+  let u=document.getElementById('username').value;
+  let p=document.getElementById('password').value;
+  let users=JSON.parse(localStorage.getItem('users'));
+  let found=users.find(x=>x.username===u && x.password===p);
+  if(found){
+    currentUser=found.username;
+    currentUserRole=found.role;
+    document.getElementById('accName').textContent=currentUser;
+    document.getElementById('accRole').textContent=currentUserRole;
+    logEvent(`${currentUser} logged in as ${currentUserRole}`);
+    showApp();
+  } else { document.getElementById('error').textContent="ACCESS DENIED"; }
+}
+
+// LOGOUT
+window.logout=function(){ logEvent(`${currentUser} logged out`); location.reload(); }
+
+// SHOW APP
+function showApp(){
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+
+  if(currentUserRole==='Top Admin NP'){
+    document.getElementById('manageAccountsMenu').classList.remove('hidden');
+    document.getElementById('subjectForm').classList.remove('hidden');
+    document.getElementById('footageForm').classList.remove('hidden');
+    renderAccounts();
+  } else if(currentUserRole==='Admin NP'){
+    document.getElementById('manageAccountsMenu').classList.add('hidden');
+    document.getElementById('subjectForm').classList.remove('hidden');
+    document.getElementById('footageForm').classList.remove('hidden');
+  } else {
+    document.getElementById('manageAccountsMenu').classList.add('hidden');
+    document.getElementById('subjectForm').classList.add('hidden');
+    document.getElementById('footageForm').classList.add('hidden');
+  }
+
+  renderSubjects();
+  renderFootage();
+  showSection('home');
+  typeHomeMessage();
+}
+
+// SECTION SWITCH
+window.showSection=function(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  logEvent(`${currentUser} viewed ${id.toUpperCase()}`);
+  if(id==='admin') renderLogs();
+}
+
+// LOGGING
+function logEvent(msg){ 
+  let t = new Date().toLocaleString();
+  let logEntry = `[${t}] ${msg}`;
+
+  // Local logs
+  logs.push(logEntry);
+  localStorage.setItem('logs', JSON.stringify(logs));
+
+  // Firebase logs
+  db.ref('logs').push({ timestamp: t, message: msg });
+
+  renderLogs();
+}
+
+function renderLogs(){ 
+  let c=document.getElementById('logContainer'); 
+  if(!c) return;
+  c.innerHTML='';
+  logs.forEach(e=>{
+    let d=document.createElement('div'); d.className='log-entry'; d.textContent=e; c.appendChild(d);
+  });
+}
+
+// -- SUBJECTS FUNCTIONS --
+window.addSubject=function(){
+  if(!['Top Admin NP','Admin NP'].includes(currentUserRole)){ alert('ACCESS DENIED'); return; }
+  let n=document.getElementById('subName').value,
+      a=document.getElementById('subAge').value,
+      u=document.getElementById('subUsername').value,
+      g=document.getElementById('subGender').value,
+      code=document.getElementById('subCode').value,
+      city=document.getElementById('subCity').value,
+      note=document.getElementById('subNote').value,
+      imageFile=document.getElementById('subImage').files[0];
+
+  if(!n||!a||!u||!g||!code||!city) return alert('Fill all required fields');
+
+  let addSubjectData=function(imgData){
+    subjects.push({name:n, age:a, username:u, gender:g, code:code, city:city, image: imgData, note:note});
+    renderSubjects();
+    logEvent(`${currentUser} added subject: ${n}`);
+  }
+
+  if(imageFile){
+    let reader=new FileReader();
+    reader.onload=function(e){ addSubjectData(e.target.result); }
+    reader.readAsDataURL(imageFile);
+  } else { addSubjectData(''); }
+}
+
+function removeSubject(idx){
+  if(!['Top Admin NP','Admin NP'].includes(currentUserRole)){ alert('ACCESS DENIED'); return; }
+  logEvent(`${currentUser} removed a subject: ${subjects[idx].name}`);
+  subjects.splice(idx,1);
+  renderSubjects();
+}
+
+function renderSubjects(){
+  let tbody=document.querySelector("#subjectTable tbody"); tbody.innerHTML='';
+  subjects.forEach((s,i)=>{
+    let tr=document.createElement('tr');
+    tr.innerHTML=`<td>${s.name}</td><td>${s.username}</td>`;
+    let td=document.createElement('td');
+    if(['Top Admin NP','Admin NP'].includes(currentUserRole)){
+      let btn=document.createElement('button'); btn.className='remove-btn'; btn.textContent='Remove'; btn.onclick=()=>removeSubject(i); td.appendChild(btn);
+    }
+    tr.appendChild(td);
+    tr.onclick=()=>showSubjectCard(i);
+    tbody.appendChild(tr);
+  });
+}
+
+function showSubjectCard(idx){
+  let s=subjects[idx];
+  let div=document.createElement('div'); div.className='card-popup';
+  div.innerHTML=`<button class="close-btn" onclick="this.parentElement.remove()">X</button>
+  <strong>${s.name}</strong><br>
+  Username: ${s.username}<br>
+  Age: ${s.age}<br>
+  Gender: ${s.gender}<br>
+  Code: ${s.code}<br>
+  City: ${s.city}<br>
+  ${s.note?'<strong>Note:</strong> '+s.note+'<br>':''}
+  ${s.image?'<img src="'+s.image+'">':''}`;
+  document.body.appendChild(div);
+}
+
+// FOOTAGE FUNCTIONS
+window.addFootage=function(){
+  if(!['Top Admin NP','Admin NP'].includes(currentUserRole)){ alert('ACCESS DENIED'); return; }
+  let n=document.getElementById('footageName').value;
+  let note=document.getElementById('footageNote').value;
+  let videoFile=document.getElementById('footageFile').files[0];
+  if(!n||!videoFile)return alert('Fill all required fields');
+  let reader=new FileReader();
+  reader.onload=function(e){
+    footage.push({name:n, video:e.target.result, note:note});
+    renderFootage();
+    logEvent(`${currentUser} added footage: ${n}`);
+  }
+  reader.readAsDataURL(videoFile);
+}
+
+function removeFootage(idx){
+  if(!['Top Admin NP','Admin NP'].includes(currentUserRole)){ alert('ACCESS DENIED'); return; }
+  logEvent(`${currentUser} removed footage: ${footage[idx].name}`);
+  footage.splice(idx,1); renderFootage();
+}
+
+function renderFootage(){
+  let ul=document.getElementById('footageList'); ul.innerHTML='';
+  footage.forEach((f,i)=>{
+    let li=document.createElement('li'); li.innerHTML=`<strong>${f.name}</strong>`;
+    if(['Top Admin NP','Admin NP'].includes(currentUserRole)){
+      let btn=document.createElement('button'); btn.className='remove-btn'; btn.textContent='Remove'; btn.onclick=()=>removeFootage(i); li.appendChild(btn);
+    }
+    li.onclick=()=>showFootageCard(i);
+    ul.appendChild(li);
+  });
+}
+
+function showFootageCard(idx){
+  let f=footage[idx];
+  let div=document.createElement('div'); div.className='card-popup';
+  div.innerHTML=`<button class="close-btn" onclick="this.parentElement.remove()">X</button>
+  <strong>${f.name}</strong><br>
+  ${f.note?'<strong>Note:</strong> '+f.note+'<br>':''}
+  ${f.video?'<video controls src="'+f.video+'"></video>':''}`;
+  document.body.appendChild(div);
+}
+
+// MANAGE ACCOUNTS
+function renderAccounts(){
+  let container=document.getElementById('accountTableContainer'); container.innerHTML='';
+  let tbl=document.createElement('table');
+  tbl.innerHTML='<tr><th>Username</th><th>Password</th><th>Role</th><th>Actions</th></tr>';
+  let users=JSON.parse(localStorage.getItem('users'));
+  users.forEach((u,i)=>{
+    let tr=document.createElement('tr');
+    tr.innerHTML=`<td><input value="${u.username}" id="uname${i}"></td>
+                   <td><input value="${u.password}" id="upass${i}"></td>
+                   <td>
+                     <select id="urole${i}">
+                       <option value="Top Admin NP">Top Admin NP</option>
+                       <option value="Admin NP">Admin NP</option>
+                       <option value="NP">NP</option>
+                     </select>
+                   </td>
+                   <td>
+                     <button onclick="updateAccount(${i})">Save</button>
+                     <button onclick="removeAccount(${i})">Remove</button>
+                   </td>`;
+    tr.querySelector(`#urole${i}`).value=u.role;
+    tbl.appendChild(tr);
+  });
+  container.appendChild(tbl);
+}
+
+window.updateAccount=function(i){
+  let users=JSON.parse(localStorage.getItem('users'));
+  let newRole=document.getElementById(`urole${i}`).value;
+  if(newRole==='NP'){
+    if(npCreationCount>=3){ alert('NP creation limit reached for this month'); return; }
+    npCreationCount++;
+  }
+  users[i].username=document.getElementById(`uname${i}`).value;
+  users[i].password=document.getElementById(`upass${i}`).value;
+  users[i].role=newRole;
+  localStorage.setItem('users',JSON.stringify(users));
+  logEvent(`${currentUser} updated account ${users[i].username}`);
+  renderAccounts();
+}
+
+window.removeAccount=function(i){
+  let users=JSON.parse(localStorage.getItem('users'));
+  if(users[i].username==='test1') return alert('Cannot remove test1 (Top Admin NP)');
+  logEvent(`${currentUser} removed account ${users[i].username}`);
+  users.splice(i,1);
+  localStorage.setItem('users',JSON.stringify(users));
+  renderAccounts();
+}
+
+// HOME TYPING EFFECT
+function typeHomeMessage(){
+  const homeMessage=document.getElementById('homeMessage');
+  const text = `=== NULL PATH 2.0 ACCESS TERMINAL ===
+WARNING: Unauthorized access attempts detected.
+All activity is monitored and logged in real-time.
+Any anomaly may trigger system lockdown.
+
+SYSTEM STATUS:
+- Surveillance: ACTIVE
+- Data Integrity: UNVERIFIED
+- Intrusion Detection: ENABLED
+
+NOTE: Null Path 2.0 is not responsible for any data corruption, loss, or system breach resulting from improper access.
+By continuing, you acknowledge that all actions are being observed and recorded.
+
+ALERT: Randomized protocol checks may initiate at any moment.
+Proceed only if clearance level AUTHORIZED.
+
+STAY ALERT. TERMINAL ENGAGED.`;
+  let idx=0;
+  function typeChar(){ if(idx<text.length){ homeMessage.innerHTML+=text[idx]; idx++; setTimeout(typeChar,20); } }
+  homeMessage.innerHTML=''; typeChar();
+}
+
+// CUSTOM FILE INPUT HANDLER
+document.querySelectorAll('.file-input-wrapper').forEach(wrapper => {
+  const input = wrapper.querySelector('input[type="file"]');
+  const btn = wrapper.querySelector('.custom-file-btn');
+  const fileName = wrapper.querySelector('.file-name');
+  btn.addEventListener('click', ()=>input.click());
+  input.addEventListener('change', ()=>{ fileName.textContent = input.files[0]?input.files[0].name:'No file chosen'; });
+});
+
+});
+</script>
+
+</body>
+</html>
